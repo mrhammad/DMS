@@ -1,0 +1,25 @@
+# Build / temp outputs
+**/bin/
+**/obj/
+**/.vs/
+*.user
+*.suo
+artifacts/
+.tmp-build*/
+tmp-build-*/
+.build-check*/
+
+# Publish output
+ERP Published/
+
+# Local DB credentials (use database.example.json as template)
+Code/src/AsapErpClone.Wpf/Config/database.json
+
+# Nested git backup (history lives on AsapErpClone)
+**/.git-AsapErpClone-backup/
+
+# OS / IDE
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.code-workspace

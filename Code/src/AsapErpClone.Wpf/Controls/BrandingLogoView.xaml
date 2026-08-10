@@ -1,0 +1,64 @@
+<UserControl x:Class="AsapErpClone.Wpf.Controls.BrandingLogoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <Grid>
+        <!-- Compact sidebar brand row (~1/4 of previous height) -->
+        <Border x:Name="SidebarHost"
+                Visibility="Collapsed"
+                CornerRadius="8"
+                Padding="1"
+                Margin="0,0,0,0"
+                HorizontalAlignment="Stretch">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#2563EB" Offset="0" />
+                    <GradientStop Color="#0EA5E9" Offset="0.55" />
+                    <GradientStop Color="#EA580C" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border Background="#111827"
+                    CornerRadius="7"
+                    Padding="4,3">
+                <StackPanel Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Border Background="White"
+                            CornerRadius="999"
+                            Padding="2"
+                            VerticalAlignment="Center">
+                        <Image x:Name="SidebarLogoImage"
+                               Source="pack://application:,,,/Assets/asap-technology-logo.png"
+                               Height="{Binding LogoHeight, ElementName=Root}"
+                               Width="{Binding LogoHeight, ElementName=Root}"
+                               MaxWidth="{Binding LogoHeight, ElementName=Root}"
+                               Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Border>
+                    <StackPanel Margin="6,0,0,0"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="ASAP ERP"
+                                   FontSize="13"
+                                   FontWeight="Bold"
+                                   Foreground="White"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="Business Suite"
+                                   FontSize="10"
+                                   Foreground="#94A3B8"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- Login / inline logo -->
+        <Image x:Name="LoginLogoImage"
+               Source="pack://application:,,,/Assets/asap-technology-logo.png"
+               Height="{Binding LogoHeight, ElementName=Root}"
+               MaxWidth="{Binding MaxLogoWidth, ElementName=Root}"
+               Stretch="Uniform"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"
+               RenderOptions.BitmapScalingMode="HighQuality"
+               Visibility="Visible" />
+    </Grid>
+</UserControl>
