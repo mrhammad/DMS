@@ -72,7 +72,8 @@ public sealed class UserAuthenticationService
             IsSuperUser = ReadRowText(row, "username").Equals(SystemSuperAdminDefaults.Username, StringComparison.OrdinalIgnoreCase) ||
                           ReadRowText(row, "isSystemUser").Equals("true", StringComparison.OrdinalIgnoreCase),
             PaymentSupervisionEnabled = ResolvePaymentSupervisionEnabled(ReadRowText(row, "role")),
-            LoadFormEnabled = ResolveLoadFormEnabled(ReadRowText(row, "role"))
+            LoadFormEnabled = ResolveLoadFormEnabled(ReadRowText(row, "role")),
+            CanEditPrices = ResolveCanEditPrices(ReadRowText(row, "role"))
         };
 
         return true;
@@ -91,6 +92,12 @@ public sealed class UserAuthenticationService
         // Load Form availability is defined per role. Unknown/blank roles default to enabled.
         var roleLookup = new RoleLookupService(_recordStore, _schemaCatalog);
         return roleLookup.IsLoadFormEnabledForRole(roleName);
+    }
+
+    private bool ResolveCanEditPrices(string roleName)
+    {
+        var roleLookup = new RoleLookupService(_recordStore, _schemaCatalog);
+        return roleLookup.IsPriceEditingEnabledForRole(roleName);
     }
 
     private static string ReadRowText(DataRow row, string column, string fallback = "")

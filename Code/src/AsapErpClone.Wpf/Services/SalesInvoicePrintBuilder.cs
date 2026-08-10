@@ -37,6 +37,12 @@ public static class SalesInvoicePrintBuilder
 
     public static void GeneratePdf(string filePath, ErpDocumentPrintModel model)
     {
+        if (model.UsesWholesalePrintLayout)
+        {
+            WholesaleInvoicePrintBuilder.GeneratePdf(filePath, model);
+            return;
+        }
+
         var generatedAt = DateTime.Now.ToString("dd MMM, yyyy hh:mm tt", CultureInfo.InvariantCulture);
         var companyName = Display(model.CompanyName, "Your Company Name");
         var headerTitle = ResolveHeaderTitle(model);
@@ -277,6 +283,11 @@ public static class SalesInvoicePrintBuilder
 
     public static FlowDocument BuildFlowDocument(ErpDocumentPrintModel model)
     {
+        if (model.UsesWholesalePrintLayout)
+        {
+            return WholesaleInvoicePrintBuilder.BuildFlowDocument(model);
+        }
+
         var headerTitle = ResolveHeaderTitle(model);
         var partySectionLabel = ResolvePartySectionLabel(model);
         var dateFieldLabel = ResolveDateFieldLabel(model);

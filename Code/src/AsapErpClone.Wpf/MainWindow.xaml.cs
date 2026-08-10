@@ -262,6 +262,7 @@ public partial class MainWindow : Window
         return normalized.Equals("stock-levels", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("stock-transfers", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("stock-adjustments", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("stock-in", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("products", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("products-list", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("product-variants", StringComparison.OrdinalIgnoreCase) ||
@@ -740,6 +741,12 @@ public partial class MainWindow : Window
                 return;
             }
 
+            if (IsClearSalesModule(_selectedSchema.Id))
+            {
+                PromptClearSalesData();
+                return;
+            }
+
             if (IsPaymentSupervisionModule(_selectedSchema.Id))
             {
                 _selectedTable = null;
@@ -858,17 +865,27 @@ public partial class MainWindow : Window
             SetModuleTitle(_selectedSchema.Title);
             EnsurePurchaseStockReceiptsRepaired();
 
-            if (IsPosModule(_selectedSchema.Id))
-            {
-                SetDashboardMode(false);
-                SetPosMode(true);
-                SetReportsMode(null);
-                SetButtonsEnabled(false);
-                StatusText.Text = "Ready to launch the POS terminal.";
-                return;
-            }
+        if (IsPosModule(_selectedSchema.Id))
+        {
+            SetDashboardMode(false);
+            SetPosMode(true);
+            SetReportsMode(null);
+            SetButtonsEnabled(false);
+            StatusText.Text = "Ready to launch the POS terminal.";
+            return;
+        }
 
+        if (IsProductPriceSettingModule(_selectedSchema.Id))
+        {
+            SetDashboardMode(false);
             SetPosMode(false);
+            SetReportsMode(null);
+            SetButtonsEnabled(true);
+            StatusText.Text = "Click Add to open Item Prices Setting.";
+            return;
+        }
+
+        SetPosMode(false);
             SetReportsMode(null);
             if (IsPurchaseOrderModule(_selectedSchema.Id))
             {
@@ -989,6 +1006,8 @@ public partial class MainWindow : Window
                         ? "New Order"
                     : IsSalesModule(_selectedSchema.Id)
                         ? "Create Invoice"
+                    : IsStockInModule(_selectedSchema.Id)
+                        ? "Stock In"
                     : IsStockAdjustmentModule(_selectedSchema.Id)
                         ? "Create Adjustment"
                     : IsStockTransferModule(_selectedSchema.Id)
@@ -1047,6 +1066,12 @@ public partial class MainWindow : Window
         if (IsPosModule(_selectedSchema.Id))
         {
             OpenPosTerminal();
+            return;
+        }
+
+        if (IsProductPriceSettingModule(_selectedSchema.Id))
+        {
+            OpenProductPriceSetting();
             return;
         }
 
@@ -1233,6 +1258,30 @@ public partial class MainWindow : Window
                 _documentLineStore,
                 _documentCalculationService,
                 defaults) { Owner = this };
+
+            if (ShowAsModelessDialog(wizard) != true)
+            {
+                return;
+            }
+
+            values = wizard.Values;
+        }
+        else if (IsStockInModule(_selectedSchema.Id))
+        {
+            var defaults = new Dictionary<string, string>
+            {
+                ["adjustmentNo"] = GenerateNextDocumentNumber(_selectedTable, "adjustmentNo", "STK-IN"),
+                ["adjustmentDate"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["adjustmentType"] = "Stock In",
+                ["postingStatus"] = "Draft"
+            };
+
+            var wizard = new StockAdjustmentWizardWindow(
+                isEditMode: false,
+                _stockMovementLineStore,
+                _workflowService,
+                defaults,
+                stockInMode: true) { Owner = this };
 
             if (ShowAsModelessDialog(wizard) != true)
             {
@@ -1699,6 +1748,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_selectedNode is not null)
+        {
+            LoadModule(_selectedNode);
+        }
+    }
+
+    private void OpenProductPriceSetting()
+    {
+        var window = new ProductPriceSettingWindow(_recordStore, _schemaCatalog)
+        {
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
+        ShowAsModelessDialog(window);
         if (_selectedNode is not null)
         {
             LoadModule(_selectedNode);
@@ -2696,8 +2759,55 @@ public partial class MainWindow : Window
     private static bool IsDashboardModule(string moduleId) =>
         moduleId.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsStockMovementEntryModule(string moduleId) =>
+        IsStockAdjustmentModule(moduleId) || IsStockInModule(moduleId);
+
     private static bool IsStockAdjustmentModule(string moduleId) =>
         moduleId.Equals("stock-adjustments", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsStockInModule(string moduleId) =>
+        moduleId.Equals("stock-in", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsClearSalesModule(string moduleId) =>
+        moduleId.Equals("admin-clear-sales", StringComparison.OrdinalIgnoreCase);
+
+    private void PromptClearSalesData()
+    {
+        if (!AppSession.IsSuperUser)
+        {
+            MessageBox.Show(this, "Only Super Admin can clear sales history.", "Clear Sales Data", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            "This permanently deletes all sales invoices, orders, returns, and line items.\n\nStock levels will NOT be changed.\n\nContinue?",
+            "Clear Sales Data",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            var service = new SalesDataWipeService(_recordStore, _schemaCatalog);
+            var result = service.WipeSalesHistory();
+            MessageBox.Show(
+                this,
+                $"Sales history cleared.\nModules reset: {result.ClearedModules}\nLine rows removed: {result.ClearedLineRows}",
+                "Clear Sales Data",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            StatusText.Text = "Sales history cleared.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Clear Sales Data", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private static bool IsStockLevelsModule(string moduleId) =>
         moduleId.Equals("stock-levels", StringComparison.OrdinalIgnoreCase);
@@ -2743,6 +2853,9 @@ public partial class MainWindow : Window
 
     private static bool IsPosModule(string moduleId) =>
         moduleId.Equals("sales-pos", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsProductPriceSettingModule(string moduleId) =>
+        moduleId.Equals("products-price-setting", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsReportsModule(string moduleId) =>
         moduleId.StartsWith("reports-", StringComparison.OrdinalIgnoreCase);
@@ -4124,7 +4237,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (IsStockAdjustmentModule(_selectedSchema.Id))
+        if (IsStockMovementEntryModule(_selectedSchema.Id))
         {
             ConfigureStockAdjustmentGridColumns();
             return;
@@ -4183,14 +4296,14 @@ public partial class MainWindow : Window
 
     private void UpdateStockAdjustmentToolbar()
     {
-        var show = _selectedSchema is not null && IsStockAdjustmentModule(_selectedSchema.Id);
+        var show = _selectedSchema is not null && IsStockMovementEntryModule(_selectedSchema.Id);
         ExportListPdfButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         ExportListExcelButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ExportListPdfButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (_selectedSchema is null || _activeView is null || !IsStockAdjustmentModule(_selectedSchema.Id))
+        if (_selectedSchema is null || _activeView is null || !IsStockMovementEntryModule(_selectedSchema.Id))
         {
             return;
         }
@@ -4201,7 +4314,7 @@ public partial class MainWindow : Window
 
     private void ExportListExcelButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (_selectedSchema is null || _activeView is null || !IsStockAdjustmentModule(_selectedSchema.Id))
+        if (_selectedSchema is null || _activeView is null || !IsStockMovementEntryModule(_selectedSchema.Id))
         {
             return;
         }
@@ -7928,7 +8041,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_selectedSchema is not null && IsStockAdjustmentModule(_selectedSchema.Id))
+        if (_selectedSchema is not null && IsStockMovementEntryModule(_selectedSchema.Id))
         {
             ViewStockAdjustmentRow(rowView);
             return;
@@ -9562,7 +9675,8 @@ public partial class MainWindow : Window
                 _stockMovementLineStore,
                 _workflowService,
                 initialValues,
-                isViewOnly: true) { Owner = this });
+                isViewOnly: true,
+                stockInMode: IsStockInModule(_selectedSchema.Id)) { Owner = this });
     }
 
     private void ViewStockTransferRow(DataRowView rowView)
@@ -10287,6 +10401,30 @@ public partial class MainWindow : Window
                 _documentLineStore,
                 _documentCalculationService,
                 initialValues) { Owner = this };
+            RegisterManagedWorkflowWindow(editKey, wizard);
+
+            if (ShowAsModelessDialog(wizard) != true)
+            {
+                return;
+            }
+
+            values = wizard.Values;
+        }
+        else if (IsStockInModule(_selectedSchema.Id))
+        {
+            var adjustmentNo = ReadRowText(selectedRow.Row, "adjustmentNo");
+            var editKey = $"edit:stock-in:{adjustmentNo}";
+            if (TryActivateManagedWindow(editKey))
+            {
+                return;
+            }
+
+            var wizard = new StockAdjustmentWizardWindow(
+                isEditMode: true,
+                _stockMovementLineStore,
+                _workflowService,
+                initialValues,
+                stockInMode: true) { Owner = this };
             RegisterManagedWorkflowWindow(editKey, wizard);
 
             if (ShowAsModelessDialog(wizard) != true)

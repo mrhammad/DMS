@@ -56,6 +56,9 @@ public sealed class SalesReportService
             SalesReportViewMode.Daily => ApplyGridSearch(
                 BuildDaily(invoices),
                 gridSearch),
+            SalesReportViewMode.DailyFlow => ApplyGridSearch(
+                BuildDailyFlow(invoices),
+                gridSearch),
             _ => ApplyGridSearch(
                 invoices.OrderByDescending(row => row.InvoiceDate).ThenBy(row => row.InvoiceNo, StringComparer.OrdinalIgnoreCase).ToList(),
                 gridSearch)
@@ -129,6 +132,19 @@ public sealed class SalesReportService
             })
             .ToList();
     }
+
+    private List<SalesReportRow> BuildDailyFlow(IReadOnlyList<SalesReportRow> invoices) =>
+        invoices
+            .OrderBy(row => row.InvoiceDate)
+            .ThenBy(row => row.InvoiceNo, StringComparer.OrdinalIgnoreCase)
+            .Select((row, index) =>
+            {
+                row.RowNo = index + 1;
+                row.GroupLabel = row.InvoiceNo;
+                row.DateDisplay = row.InvoiceDate.ToString("dd-MMM-yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+                return row;
+            })
+            .ToList();
 
     private List<SalesReportRow> BuildDaily(IReadOnlyList<SalesReportRow> invoices)
     {

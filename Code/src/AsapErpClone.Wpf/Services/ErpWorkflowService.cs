@@ -306,6 +306,57 @@ public sealed class ErpWorkflowService
         }
     }
 
+    public void ApplyStockIn(
+        string documentNo,
+        IReadOnlyList<StockAdjustmentLine> lines,
+        DateTime stockInDate)
+    {
+        if (string.IsNullOrWhiteSpace(documentNo))
+        {
+            throw new InvalidOperationException("Stock-in number is required.");
+        }
+
+        if (lines.Count == 0)
+        {
+            throw new InvalidOperationException("At least one stock-in line is required.");
+        }
+
+        foreach (var line in lines)
+        {
+            var inbound = ComputeStockInQuantity(line);
+            if (inbound <= 0)
+            {
+                throw new InvalidOperationException($"Inbound quantity must be greater than zero for product '{line.ProductName}'.");
+            }
+
+            var location = _locationLookup.CanonicalizeLocation(line.Warehouse);
+            if (string.IsNullOrWhiteSpace(location))
+            {
+                throw new InvalidOperationException($"Warehouse is required for product '{line.ProductName}'.");
+            }
+
+            var sku = string.IsNullOrWhiteSpace(line.Sku) ? line.ProductName : line.Sku;
+            ApplyStockChange(
+                sku,
+                string.IsNullOrWhiteSpace(line.ProductName) ? sku : line.ProductName,
+                location,
+                inbound,
+                isInbound: true,
+                stockInDate);
+        }
+    }
+
+    private static decimal ComputeStockInQuantity(StockAdjustmentLine line)
+    {
+        if (line.PackQuantity > 0 || line.LooseQuantity > 0)
+        {
+            var factor = line.ConversionFactor > 0 ? line.ConversionFactor : 1m;
+            return (line.PackQuantity * factor) + line.LooseQuantity;
+        }
+
+        return line.Difference;
+    }
+
     public void ApplyStockTransfer(
         string transferNo,
         string fromLocation,

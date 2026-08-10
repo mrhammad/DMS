@@ -395,7 +395,8 @@ public partial class ReportsHostView : UserControl
         [
             ("Movement", "Movement"),
             ("Valuation", "Valuation"),
-            ("LowStock", "Low Stock")
+            ("LowStock", "Low Stock"),
+            ("BalanceSheet", "Balance Sheet")
         ],
         ShowDatePreset = false,
         ShowOptionOne = true,

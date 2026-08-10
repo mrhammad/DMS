@@ -91,6 +91,7 @@ public partial class SalesReportsView : UserControl
         HighlightViewButton(ByCustomerViewButton, mode == SalesReportViewMode.ByCustomer);
         HighlightViewButton(ByProductViewButton, mode == SalesReportViewMode.ByProduct);
         HighlightViewButton(DailyViewButton, mode == SalesReportViewMode.Daily);
+        HighlightViewButton(DailyFlowViewButton, mode == SalesReportViewMode.DailyFlow);
         ConfigureGridColumns();
     }
 
@@ -383,6 +384,7 @@ public partial class SalesReportsView : UserControl
         SalesReportViewMode.ByCustomer => "Sales Reports - By Customer",
         SalesReportViewMode.ByProduct => "Sales Reports - By Product",
         SalesReportViewMode.Daily => "Sales Reports - Daily",
+        SalesReportViewMode.DailyFlow => "Sales Reports - Daily Flow",
         _ => "Sales Reports - Summary"
     };
 
@@ -432,6 +434,16 @@ public partial class SalesReportsView : UserControl
             new("Total", nameof(SalesReportRow.Total), 110, "N2"),
             new("Paid", nameof(SalesReportRow.Paid), 110, "N2"),
             new("Balance", nameof(SalesReportRow.Balance), 110, "N2")
+        ],
+        SalesReportViewMode.DailyFlow =>
+        [
+            new("#", nameof(SalesReportRow.RowNo), 50),
+            new("Time", nameof(SalesReportRow.DateDisplay), 160),
+            new("Invoice No", nameof(SalesReportRow.InvoiceNo), 140),
+            new("Customer", nameof(SalesReportRow.Customer), new DataGridLength(1, DataGridLengthUnitType.Star)),
+            new("Total", nameof(SalesReportRow.Total), 110, "N2"),
+            new("Paid", nameof(SalesReportRow.Paid), 110, "N2"),
+            new("Status", nameof(SalesReportRow.Status), 100)
         ],
         _ =>
         [

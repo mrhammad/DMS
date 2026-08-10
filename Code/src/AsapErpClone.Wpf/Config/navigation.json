@@ -29,6 +29,7 @@
     "title": "Products",
     "children": [
       { "title": "Products", "moduleId": "products-list" },
+      { "title": "Item Prices Setting", "moduleId": "products-price-setting" },
       { "title": "Categories", "moduleId": "product-categories" },
       { "title": "Brands", "moduleId": "product-brands" },
       { "title": "Units", "moduleId": "product-units" }
@@ -40,6 +41,7 @@
       { "title": "Stock Levels", "moduleId": "stock-levels" },
       { "title": "Locations", "moduleId": "stock-locations" },
       { "title": "Stock Adjustments", "moduleId": "stock-adjustments" },
+      { "title": "Stock In", "moduleId": "stock-in" },
       { "title": "Stock Transfers", "moduleId": "stock-transfers" }
     ]
   },
@@ -118,7 +120,8 @@
       { "title": "Expiry Alerts", "moduleId": "settings-expiry-alerts" },
       { "title": "Delivery Statuses", "moduleId": "settings-delivery-statuses" },
       { "title": "Roles", "moduleId": "admin-roles" },
-      { "title": "Users", "moduleId": "admin-users" }
+      { "title": "Users", "moduleId": "admin-users" },
+      { "title": "Clear Sales Data", "moduleId": "admin-clear-sales" }
     ]
   }
 ]

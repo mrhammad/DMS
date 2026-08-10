@@ -1,14 +1,5 @@
 namespace AsapErpClone.Wpf.Models;
 
-public static class ErpDocumentPrintLayouts
-{
-    public const string Default = "default";
-
-    public const string SalesInvoice = "sales-invoice";
-
-    public const string PurchaseInvoice = "purchase-invoice";
-}
-
 public sealed class ErpDocumentPrintModel
 {
     public string Layout { get; init; } = ErpDocumentPrintLayouts.Default;
@@ -69,7 +60,30 @@ public sealed class ErpDocumentPrintModel
 
     public string Notes { get; init; } = string.Empty;
 
+    /// <summary>When true, uses wholesale columns with warehouse grouping and optional Urdu names.</summary>
+    public bool UseWholesaleLayout { get; init; }
+
+    public ErpPrintPageSize PageSize { get; init; } = ErpPrintPageSize.A4;
+
+    public bool PrintUrduNames { get; init; } = true;
+
+    /// <summary>When false, company name/address and software footer are omitted from prints.</summary>
+    public bool ShowCompanyHeader { get; init; }
+
+    public bool ShowPartyAccount { get; init; }
+
+    public bool IsQuotation { get; init; }
+
+    public bool ShowPaymentDetails { get; init; } = true;
+
+    public string PartyAddress { get; init; } = string.Empty;
+
+    public bool UsesWholesalePrintLayout =>
+        UseWholesaleLayout ||
+        Layout.Equals(ErpDocumentPrintLayouts.WholesaleInvoice, StringComparison.OrdinalIgnoreCase);
+
     public bool UsesStructuredInvoiceLayout =>
+        UsesWholesalePrintLayout ||
         Layout.Equals(ErpDocumentPrintLayouts.SalesInvoice, StringComparison.OrdinalIgnoreCase) ||
         Layout.Equals(ErpDocumentPrintLayouts.PurchaseInvoice, StringComparison.OrdinalIgnoreCase);
 

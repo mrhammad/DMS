@@ -39,7 +39,9 @@ public static class ErpDocumentPrintService
         }
 
         var document = model.UsesStructuredInvoiceLayout
-            ? SalesInvoicePrintBuilder.BuildFlowDocument(model)
+            ? model.UsesWholesalePrintLayout
+                ? WholesaleInvoicePrintBuilder.BuildFlowDocument(model)
+                : SalesInvoicePrintBuilder.BuildFlowDocument(model)
             : BuildFlowDocument(model);
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() != true)

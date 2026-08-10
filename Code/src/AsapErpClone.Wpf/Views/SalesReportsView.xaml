@@ -39,6 +39,12 @@
                     Margin="0,0,8,0"
                     Click="ViewModeButton_OnClick"
                     Tag="Daily" />
+            <Button x:Name="DailyFlowViewButton"
+                    Content="Daily Flow"
+                    Width="120"
+                    Margin="0,0,8,0"
+                    Click="ViewModeButton_OnClick"
+                    Tag="DailyFlow" />
         </WrapPanel>
 
         <Border x:Name="FiltersCard"

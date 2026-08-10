@@ -70,7 +70,7 @@
                             <TextBlock Text="Adjustment No *" Margin="0,0,0,4" />
                             <TextBox x:Name="AdjustmentNoTextBox" />
                         </StackPanel>
-                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,8,8">
+                        <StackPanel x:Name="LocationPanel" Grid.Row="1" Grid.Column="1" Margin="8,0,8,8">
                             <TextBlock Text="Location *" Margin="0,0,0,4" />
                             <ComboBox x:Name="LocationComboBox"
                                       IsEditable="True"
@@ -163,9 +163,26 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Current Qty" Binding="{Binding CurrentQuantity, StringFormat={}{0:0.##}}" Width="120" IsReadOnly="True" />
-                                <DataGridTextColumn Header="Adjusted Qty" Binding="{Binding AdjustedQuantity, UpdateSourceTrigger=PropertyChanged}" Width="120" />
-                                <DataGridTextColumn Header="Difference" Binding="{Binding Difference, StringFormat={}{0:+0.##;-0.##;0}}" Width="120" IsReadOnly="True" />
+                                <DataGridTextColumn x:Name="StandardQtyColumn" Header="Current Qty" Binding="{Binding CurrentQuantity, StringFormat={}{0:0.##}}" Width="120" IsReadOnly="True" />
+                                <DataGridTextColumn x:Name="AdjustedQtyColumn" Header="Adjusted Qty" Binding="{Binding AdjustedQuantity, UpdateSourceTrigger=PropertyChanged}" Width="120" />
+                                <DataGridTextColumn x:Name="DifferenceColumn" Header="Difference" Binding="{Binding Difference, StringFormat={}{0:+0.##;-0.##;0}}" Width="120" IsReadOnly="True" />
+                                <DataGridTemplateColumn x:Name="WarehouseColumn" Header="W-H" Width="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Warehouse}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <ComboBox IsEditable="True"
+                                                      ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=LocationOptions}"
+                                                      Text="{Binding Warehouse, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn x:Name="PackQtyColumn" Header="Qty (P)" Binding="{Binding PackQuantity, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.##}}" Width="90" />
+                                <DataGridTextColumn x:Name="LooseQtyColumn" Header="Qty (L)" Binding="{Binding LooseQuantity, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.##}}" Width="90" />
+                                <DataGridTextColumn x:Name="InboundQtyColumn" Header="Inbound" Binding="{Binding Difference, StringFormat={}{0:0.##}}" Width="90" IsReadOnly="True" />
                                 <DataGridTextColumn Header="Notes" Binding="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Width="2*" />
                                 <DataGridTemplateColumn Header="Action" Width="80">
                                     <DataGridTemplateColumn.CellTemplate>

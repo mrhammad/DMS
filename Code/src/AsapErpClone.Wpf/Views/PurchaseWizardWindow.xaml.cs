@@ -1135,8 +1135,7 @@ public partial class PurchaseWizardWindow : Window
 
         if (string.IsNullOrWhiteSpace(supplier))
         {
-            MessageBox.Show(this, "Supplier is required.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            supplier = "Walk-in Supplier";
         }
 
         if (string.IsNullOrWhiteSpace(location))

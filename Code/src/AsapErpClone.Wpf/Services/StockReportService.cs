@@ -44,6 +44,7 @@ public sealed class StockReportService
             "Movement" => BuildMovement(filter),
             "Valuation" => BuildValuation(stockRows),
             "LowStock" => BuildLowStock(stockRows),
+            "BalanceSheet" => BuildBalanceSheet(stockRows),
             _ => BuildCurrent(stockRows)
         };
 
@@ -56,6 +57,7 @@ public sealed class StockReportService
                 "Movement" => "Stock Movement",
                 "Valuation" => "Stock Valuation",
                 "LowStock" => "Low Stock Items",
+                "BalanceSheet" => "Stock Balance Sheet",
                 _ => "Current Stock"
             },
             FilterSummary = ReportDataHelper.BuildDateFilterSummary(
@@ -87,6 +89,15 @@ public sealed class StockReportService
             new() { Header = "Product", BindingPath = nameof(ReportTableRow.Col3), IsStarWidth = true },
             new() { Header = "Location", BindingPath = nameof(ReportTableRow.Col4), Width = 140 },
             new() { Header = "Qty", BindingPath = nameof(ReportTableRow.Col5), Width = 90 },
+            new() { Header = "Value", BindingPath = nameof(ReportTableRow.Col6), Width = 110, StringFormat = "N2" }
+        ],
+        "BalanceSheet" =>
+        [
+            new() { Header = "#", BindingPath = nameof(ReportTableRow.RowNo), Width = 50 },
+            new() { Header = "SKU", BindingPath = nameof(ReportTableRow.Col2), Width = 120 },
+            new() { Header = "Product", BindingPath = nameof(ReportTableRow.Col3), IsStarWidth = true },
+            new() { Header = "Warehouse Qty", BindingPath = nameof(ReportTableRow.Col4), Width = 220 },
+            new() { Header = "Total Qty", BindingPath = nameof(ReportTableRow.Col5), Width = 100 },
             new() { Header = "Value", BindingPath = nameof(ReportTableRow.Col6), Width = 110, StringFormat = "N2" }
         ],
         _ =>
@@ -145,6 +156,31 @@ public sealed class StockReportService
                 Col7 = "LOW STOCK"
             })
             .ToList());
+
+    private static List<ReportTableRow> BuildBalanceSheet(IReadOnlyList<StockRow> stockRows)
+    {
+        return ReportDataHelper.Renumber(stockRows
+            .GroupBy(row => string.IsNullOrWhiteSpace(row.Sku) ? row.ProductName : row.Sku, StringComparer.OrdinalIgnoreCase)
+            .Select(group =>
+            {
+                var first = group.First();
+                var warehouseSummary = string.Join(" | ", group
+                    .OrderBy(row => row.Location, StringComparer.OrdinalIgnoreCase)
+                    .Select(row => $"{row.Location}: {row.Quantity:N2}"));
+                var totalQty = group.Sum(row => row.Quantity);
+                var totalValue = group.Sum(row => row.Value);
+                return new ReportTableRow
+                {
+                    Col2 = first.Sku,
+                    Col3 = first.ProductName,
+                    Col4 = warehouseSummary,
+                    Col5 = totalQty.ToString("N2", CultureInfo.InvariantCulture),
+                    Col6 = ReportDataHelper.FormatAmount(totalValue)
+                };
+            })
+            .OrderBy(row => row.Col3, StringComparer.OrdinalIgnoreCase)
+            .ToList());
+    }
 
     private List<ReportTableRow> BuildMovement(DateRangeFilter filter)
     {

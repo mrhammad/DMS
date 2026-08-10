@@ -12,6 +12,7 @@
         <converters:PosLineTotalConverter x:Key="PosLineTotalConverter" />
         <converters:LineTaxAmountConverter x:Key="LineTaxAmountConverter" />
         <converters:QuantityExceedsAvailableConverter x:Key="QuantityExceedsAvailableConverter" />
+        <converters:WholesaleLineNetConverter x:Key="WholesaleLineNetConverter" />
         <Style x:Key="PosActionButtonStyle" TargetType="Button">
             <Setter Property="Padding" Value="10,6" />
             <Setter Property="MinWidth" Value="90" />
@@ -245,118 +246,37 @@
                             </Style>
                         </DataGrid.ColumnHeaderStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" MinWidth="120" IsReadOnly="True" />
-                            <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="78" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Avail"
-                                                Binding="{Binding AvailableQuantity, StringFormat={}{0:0.##}}"
-                                                Width="48"
+                            <DataGridTextColumn Header="Code" Binding="{Binding Sku}" Width="72" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Description" Binding="{Binding ProductName}" Width="*" MinWidth="120" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Pack" Binding="{Binding PackLabel}" Width="72" IsReadOnly="True" />
+                            <DataGridTextColumn Header="W-H" Binding="{Binding Warehouse, UpdateSourceTrigger=PropertyChanged}" Width="72" />
+                            <DataGridTextColumn x:Name="PosRateMinColumn"
+                                                Header="Rate Min"
+                                                Binding="{Binding RateMin, StringFormat={}{0:0.00}}"
+                                                Width="72"
                                                 IsReadOnly="True" />
-                            <DataGridTemplateColumn Header="Qty" Width="48">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <Border Padding="4,2" CornerRadius="3">
-                                            <Border.Background>
-                                                <MultiBinding Converter="{StaticResource QuantityExceedsAvailableConverter}" ConverterParameter="Background">
-                                                    <Binding Path="Quantity" />
-                                                    <Binding Path="AvailableQuantity" />
-                                                </MultiBinding>
-                                            </Border.Background>
-                                            <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold">
-                                                <TextBlock.Text>
-                                                    <Binding Path="Quantity" StringFormat="{}{0:0.##}" />
-                                                </TextBlock.Text>
-                                                <TextBlock.Foreground>
-                                                    <MultiBinding Converter="{StaticResource QuantityExceedsAvailableConverter}" ConverterParameter="Foreground">
-                                                        <Binding Path="Quantity" />
-                                                        <Binding Path="AvailableQuantity" />
-                                                    </MultiBinding>
-                                                </TextBlock.Foreground>
-                                            </TextBlock>
-                                        </Border>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                                <DataGridTemplateColumn.CellEditingTemplate>
-                                    <DataTemplate>
-                                        <TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-                                                 HorizontalContentAlignment="Right"
-                                                 Padding="4,2">
-                                            <TextBox.Background>
-                                                <MultiBinding Converter="{StaticResource QuantityExceedsAvailableConverter}" ConverterParameter="Background">
-                                                    <Binding Path="Quantity" />
-                                                    <Binding Path="AvailableQuantity" />
-                                                </MultiBinding>
-                                            </TextBox.Background>
-                                            <TextBox.Foreground>
-                                                <MultiBinding Converter="{StaticResource QuantityExceedsAvailableConverter}" ConverterParameter="Foreground">
-                                                    <Binding Path="Quantity" />
-                                                    <Binding Path="AvailableQuantity" />
-                                                </MultiBinding>
-                                            </TextBox.Foreground>
-                                        </TextBox>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellEditingTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Batch" Width="72">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding BatchNumber}"
-                                                   VerticalAlignment="Center"
-                                                   Padding="2,0"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                                <DataGridTemplateColumn.CellEditingTemplate>
-                                    <DataTemplate>
-                                        <ComboBox IsEditable="True"
-                                                  IsTextSearchEnabled="True"
-                                                  StaysOpenOnEdit="True"
-                                                  Text="{Binding BatchNumber, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-                                                  Loaded="BatchComboBox_OnLoaded"
-                                                  DropDownOpened="BatchComboBox_OnDropDownOpened"
-                                                  LostFocus="BatchComboBox_OnLostFocus"
-                                                  SelectionChanged="BatchComboBox_OnSelectionChanged" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellEditingTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Expiry"
-                                                Binding="{Binding ExpiryDate, UpdateSourceTrigger=PropertyChanged}"
-                                                Width="82" />
-                            <DataGridTextColumn Header="Price" Binding="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged}" Width="72" />
-                            <DataGridTextColumn Header="Tax %"
-                                                Binding="{Binding GstRate, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.##}}"
-                                                Width="50" />
-                            <DataGridTemplateColumn Header="Tax Amt" Width="78" MinWidth="78" IsReadOnly="True">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock HorizontalAlignment="Right"
-                                                   FontWeight="SemiBold"
-                                                   Margin="0,0,4,0">
-                                            <TextBlock.Text>
-                                                <MultiBinding Converter="{StaticResource LineTaxAmountConverter}" StringFormat="{}{0:0.00}">
-                                                    <Binding Path="Quantity" />
-                                                    <Binding Path="UnitPrice" />
-                                                    <Binding Path="GstRate" />
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                        </TextBlock>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Amount Inc. GST" Width="110" MinWidth="100" IsReadOnly="True">
+                            <DataGridTextColumn x:Name="PosRateMaxColumn"
+                                                Header="Rate Max"
+                                                Binding="{Binding RateMax, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.00}}"
+                                                Width="72" />
+                            <DataGridTextColumn Header="Qty (P)"
+                                                Binding="{Binding PackQuantity, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.##}}"
+                                                Width="58" />
+                            <DataGridTextColumn Header="Qty (L)"
+                                                Binding="{Binding LooseQuantity, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.##}}"
+                                                Width="58" />
+                            <DataGridTextColumn Header="Disc %"
+                                                Binding="{Binding ItemDiscountPercent, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.##}}"
+                                                Width="52" />
+                            <DataGridTextColumn Header="Disc Rs"
+                                                Binding="{Binding ItemDiscount, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0.00}}"
+                                                Width="62" />
+                            <DataGridTemplateColumn Header="Amount" Width="88" IsReadOnly="True">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock HorizontalAlignment="Right"
                                                    FontWeight="Bold"
-                                                   Foreground="#15803D"
-                                                   Margin="0,0,4,0">
-                                            <TextBlock.Text>
-                                                <MultiBinding Converter="{StaticResource PosLineTotalConverter}" StringFormat="{}{0:0.00}">
-                                                    <Binding Path="Quantity" />
-                                                    <Binding Path="UnitPrice" />
-                                                    <Binding Path="GstRate" />
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                        </TextBlock>
+                                                   Text="{Binding Converter={StaticResource WholesaleLineNetConverter}, StringFormat={}{0:0.00}}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

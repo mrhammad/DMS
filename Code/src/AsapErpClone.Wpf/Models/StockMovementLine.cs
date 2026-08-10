@@ -10,6 +10,14 @@ public sealed class StockAdjustmentLine
 
     public string ProductName { get; set; } = string.Empty;
 
+    public string Warehouse { get; set; } = string.Empty;
+
+    public decimal ConversionFactor { get; set; } = 1;
+
+    public decimal PackQuantity { get; set; }
+
+    public decimal LooseQuantity { get; set; }
+
     public decimal CurrentQuantity { get; set; }
 
     public decimal AdjustedQuantity { get; set; }

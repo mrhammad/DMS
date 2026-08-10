@@ -603,7 +603,9 @@
       "fields": [
         { "key": "productType", "label": "Product Type", "type": "enum", "required": true, "options": ["Single", "Variant", "Service"], "defaultValue": "Single" },
         { "key": "stockType", "label": "Stock Type", "type": "enum", "required": true, "options": ["Stock Item", "Non Stock"], "defaultValue": "Stock Item" },
+        { "key": "itemClass", "label": "Item Class", "type": "enum", "options": ["Finished Item", "Raw Material"], "defaultValue": "Finished Item" },
         { "key": "name", "label": "Product Name", "required": true },
+        { "key": "nameUrdu", "label": "Product Name (Urdu)" },
         { "key": "sku", "label": "SKU", "required": true },
         { "key": "barcode", "label": "Barcode" },
         { "key": "hscCode", "label": "HS Code" },
@@ -619,6 +621,9 @@
         { "key": "boxesPerCarton", "label": "Boxes per Carton", "type": "number", "defaultValue": "0" },
         { "key": "brand", "label": "Brand" },
         { "key": "costPrice", "label": "Cost Price", "type": "currency", "defaultValue": "0" },
+        { "key": "minPrice", "label": "Min Sale Price", "type": "currency", "defaultValue": "0" },
+        { "key": "maxPrice", "label": "Max Sale Price (TP)", "type": "currency", "defaultValue": "0" },
+        { "key": "retailPrice", "label": "Retail Price (RP)", "type": "currency", "defaultValue": "0" },
         { "key": "salePrice", "label": "Sales Price", "type": "currency", "defaultValue": "0" },
         { "key": "profitPercent", "label": "Profit %", "type": "number", "defaultValue": "0" },
         { "key": "marginPercent", "label": "Margin %", "type": "number", "defaultValue": "0" },
@@ -659,7 +664,9 @@
       "fields": [
         { "key": "productType", "label": "Product Type", "type": "enum", "required": true, "options": ["Single", "Variant", "Service"], "defaultValue": "Single" },
         { "key": "stockType", "label": "Stock Type", "type": "enum", "required": true, "options": ["Stock Item", "Non Stock"], "defaultValue": "Stock Item" },
+        { "key": "itemClass", "label": "Item Class", "type": "enum", "options": ["Finished Item", "Raw Material"], "defaultValue": "Finished Item" },
         { "key": "name", "label": "Product Name", "required": true },
+        { "key": "nameUrdu", "label": "Product Name (Urdu)" },
         { "key": "sku", "label": "SKU", "required": true },
         { "key": "barcode", "label": "Barcode" },
         { "key": "hscCode", "label": "HS Code" },
@@ -675,6 +682,9 @@
         { "key": "boxesPerCarton", "label": "Boxes per Carton", "type": "number", "defaultValue": "0" },
         { "key": "brand", "label": "Brand" },
         { "key": "costPrice", "label": "Cost Price", "type": "currency", "defaultValue": "0" },
+        { "key": "minPrice", "label": "Min Sale Price", "type": "currency", "defaultValue": "0" },
+        { "key": "maxPrice", "label": "Max Sale Price (TP)", "type": "currency", "defaultValue": "0" },
+        { "key": "retailPrice", "label": "Retail Price (RP)", "type": "currency", "defaultValue": "0" },
         { "key": "salePrice", "label": "Sales Price", "type": "currency", "defaultValue": "0" },
         { "key": "profitPercent", "label": "Profit %", "type": "number", "defaultValue": "0" },
         { "key": "marginPercent", "label": "Margin %", "type": "number", "defaultValue": "0" },
@@ -705,6 +715,23 @@
         { "key": "total", "label": "Total", "type": "count" },
         { "key": "active", "label": "Active", "type": "count", "field": "status", "equals": "Active" },
         { "key": "stock", "label": "Total Stock", "type": "sum", "field": "stock" }
+      ]
+    },
+    {
+      "id": "products-price-setting",
+      "title": "Item Prices Setting",
+      "description": "Bulk update min/max/retail prices and Urdu names for wholesale billing.",
+      "storageFile": "products.json",
+      "fields": [
+        { "key": "sku", "label": "SKU", "required": true },
+        { "key": "name", "label": "Product Name", "required": true },
+        { "key": "nameUrdu", "label": "Product Name (Urdu)" },
+        { "key": "minPrice", "label": "Min Sale Price", "type": "currency" },
+        { "key": "maxPrice", "label": "Max Sale Price (TP)", "type": "currency" },
+        { "key": "retailPrice", "label": "Retail Price (RP)", "type": "currency" },
+        { "key": "costPrice", "label": "Cost Price", "type": "currency" },
+        { "key": "maxDiscountPercent", "label": "Max Discount %", "type": "number" },
+        { "key": "packSize", "label": "Pack" }
       ]
     },
     {
@@ -834,6 +861,32 @@
         { "key": "total", "label": "Total", "type": "count" },
         { "key": "posted", "label": "Posted", "type": "count", "field": "postingStatus", "equals": "Posted" },
         { "key": "qty", "label": "Adjusted Qty", "type": "sum", "field": "totalAdjustment" }
+      ]
+    },
+    {
+      "id": "stock-in",
+      "title": "Stock In",
+      "description": "Receive stock into warehouses with pack and loose quantities.",
+      "storageFile": "stock-in.json",
+      "fields": [
+        { "key": "adjustmentNo", "label": "Stock In No", "required": true },
+        { "key": "adjustmentDate", "label": "Date", "type": "date", "required": true },
+        { "key": "location", "label": "Warehouses" },
+        { "key": "adjustmentType", "label": "Type", "defaultValue": "Stock In" },
+        { "key": "referenceNo", "label": "Reference No" },
+        { "key": "sku", "label": "SKU" },
+        { "key": "productName", "label": "Product" },
+        { "key": "differenceQty", "label": "Inbound Qty", "type": "number" },
+        { "key": "lineItemsCount", "label": "Items", "type": "number" },
+        { "key": "postingStatus", "label": "Posting Status", "type": "enum", "options": ["Draft", "Posted"], "defaultValue": "Posted" },
+        { "key": "status", "label": "Status", "type": "enum", "options": ["Draft", "Completed", "Cancelled"], "defaultValue": "Completed" },
+        { "key": "reason", "label": "Reason", "type": "textarea" }
+      ],
+      "searchFields": ["adjustmentNo", "referenceNo", "productName", "sku"],
+      "filterFields": ["location", "postingStatus", "status"],
+      "summaryMetrics": [
+        { "key": "total", "label": "Total", "type": "count" },
+        { "key": "qty", "label": "Inbound Qty", "type": "sum", "field": "differenceQty" }
       ]
     },
     {
@@ -1297,6 +1350,7 @@
       "storageFile": "admin-roles.json",
       "fields": [
         { "key": "roleName", "label": "Role Name", "required": true },
+        { "key": "canEditPrices", "label": "Can Edit Prices", "type": "bool", "defaultValue": "false" },
         { "key": "paymentSupervision", "label": "Payment Supervision", "type": "bool", "defaultValue": "true" },
         { "key": "loadFormEnabled", "label": "Load Form", "type": "bool", "defaultValue": "true" },
         { "key": "status", "label": "Status", "type": "enum", "options": ["Active", "Inactive"], "defaultValue": "Active" },

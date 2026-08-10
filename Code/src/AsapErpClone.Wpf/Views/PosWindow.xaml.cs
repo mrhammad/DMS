@@ -26,6 +26,7 @@ public partial class PosWindow : Window
     private readonly TaxScheduleService _taxScheduleService;
     private readonly PaymentAccountLookupService _paymentAccountLookup;
     private readonly BatchExpiryLookupService _batchExpiryLookup;
+    private readonly bool _canEditPrices;
 
     private readonly ObservableCollection<DocumentLine> _cartLines = [];
     private readonly Dictionary<string, ProductCatalogItem> _lookupByBarcode = new(StringComparer.OrdinalIgnoreCase);
@@ -73,9 +74,11 @@ public partial class PosWindow : Window
         _taxScheduleService = new TaxScheduleService(recordStore, schemaCatalog);
         _paymentAccountLookup = new PaymentAccountLookupService(recordStore, schemaCatalog);
         _batchExpiryLookup = new BatchExpiryLookupService(recordStore, lineStore, schemaCatalog);
+        _canEditPrices = AppSession.CanEditPrices;
         _openingCashInHand = openingCashInHand;
 
         CartGrid.ItemsSource = _cartLines;
+        ConfigureWholesalePosGrid();
         LoadWarehouseOptions();
         AutoPostCheckBox.IsChecked = true;
         OpeningCashTextBlock.Text = $"Cash in hand: {openingCashInHand:0.00}";
@@ -92,6 +95,15 @@ public partial class PosWindow : Window
         ShortcutsLegendTextBlock.Text = PosShortcutDefinitions.BuildLegendText();
         RecalculateCartTotals();
         DataChangeBus.Changed += DataChangeBus_OnChanged;
+    }
+
+    private void ConfigureWholesalePosGrid()
+    {
+        if (!_canEditPrices)
+        {
+            PosRateMinColumn.Visibility = Visibility.Collapsed;
+            PosRateMaxColumn.IsReadOnly = true;
+        }
     }
 
     private void Window_OnLoaded(object sender, RoutedEventArgs e)
@@ -699,7 +711,8 @@ public partial class PosWindow : Window
                 return;
             }
 
-            existing.Quantity += 1;
+            existing.PackQuantity += 1;
+            WholesaleLinePricingService.SyncLegacyFields(existing);
         }
         else
         {
@@ -716,14 +729,29 @@ public partial class PosWindow : Window
                 LineNo = _cartLines.Count + 1,
                 Sku = product.Sku,
                 ProductName = product.Name,
+                ProductNameUrdu = product.NameUrdu,
+                PackLabel = product.PackLabel,
+                PackQuantity = 1,
+                LooseQuantity = 0,
                 Quantity = 1,
-                UnitPrice = product.SalePrice > 0 ? product.SalePrice : product.CostPrice,
+                UnitPrice = product.RetailPrice > 0 ? product.RetailPrice : product.SalePrice,
                 UnitCost = product.CostPrice,
                 GstRate = product.TaxRate,
                 AdtRate = product.AdtRate,
                 UnitName = product.Unit,
+                ConversionFactor = 1,
                 Warehouse = warehouse
             };
+
+            WholesaleLinePricingService.ApplyProductPricing(
+                line,
+                product.MinPrice,
+                product.MaxPrice,
+                product.RetailPrice,
+                product.SalePrice,
+                product.CostPrice,
+                _canEditPrices);
+            WholesaleLinePricingService.SyncLegacyFields(line);
             line.AvailableQuantity = _stockAvailability.GetAvailableQuantity(line.Sku, warehouse, line.ProductName);
             _cartLines.Add(line);
         }
@@ -776,48 +804,36 @@ public partial class PosWindow : Window
             _batchExpiryLookup.TryApplyExpiryFromBatch(line);
         }
 
-        if (header.Equals("Qty", StringComparison.OrdinalIgnoreCase))
+        if (header.Equals("Qty (P)", StringComparison.OrdinalIgnoreCase) ||
+            header.Equals("Qty (L)", StringComparison.OrdinalIgnoreCase))
         {
+            WholesaleLinePricingService.SyncLegacyFields(line);
             RefreshLineAvailableQuantity(line);
-            var enteredQty = line.Quantity;
-            if (e.EditingElement is TextBox editor &&
-                decimal.TryParse(editor.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed))
-            {
-                enteredQty = parsed;
-            }
+        }
 
-            if (enteredQty <= 0)
+        if (!_canEditPrices && header.Equals("Rate Max", StringComparison.OrdinalIgnoreCase))
+        {
+            _lookupBySku.TryGetValue(line.Sku, out var product);
+            if (product is not null)
             {
-                MessageBox.Show(this, "Quantity must be greater than zero.", "Quantity", MessageBoxButton.OK, MessageBoxImage.Warning);
-                e.Cancel = true;
-                return;
+                WholesaleLinePricingService.ApplyProductPricing(
+                    line,
+                    product.MinPrice,
+                    product.MaxPrice,
+                    product.RetailPrice,
+                    product.SalePrice,
+                    product.CostPrice,
+                    canEditPrices: false);
             }
-
-            if (enteredQty > line.AvailableQuantity)
-            {
-                MessageBox.Show(
-                    this,
-                    line.AvailableQuantity <= 0
-                        ? $"{line.ProductName} is out of stock at {ResolveWarehouse()}. Enter a correct quantity."
-                        : $"{line.ProductName}: only {line.AvailableQuantity:0.##} available. Enter a correct quantity.",
-                    "Insufficient Stock",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-                line.Quantity = enteredQty;
-                e.Cancel = false;
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    DataGridRefreshHelper.RefreshItems(CartGrid, _cartLines);
-                    RecalculateCartTotals();
-                }), System.Windows.Threading.DispatcherPriority.Background);
-                return;
-            }
-
-            line.Quantity = enteredQty;
         }
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            foreach (var cartLine in _cartLines)
+            {
+                WholesaleLinePricingService.SyncLegacyFields(cartLine);
+            }
+
             SyncCartAvailableQuantities();
             NormalizeLineNumbers();
             DataGridRefreshHelper.RefreshItems(CartGrid, _cartLines);
@@ -1543,10 +1559,30 @@ public partial class PosWindow : Window
 
     private DocumentTotals CalculateTotals()
     {
-        var subtotal = _cartLines.Sum(line => line.Quantity * line.UnitPrice);
+        foreach (var line in _cartLines)
+        {
+            WholesaleLinePricingService.SyncLegacyFields(line);
+            if (!_canEditPrices)
+            {
+                _lookupBySku.TryGetValue(line.Sku, out var product);
+                if (product is not null)
+                {
+                    WholesaleLinePricingService.ApplyProductPricing(
+                        line,
+                        product.MinPrice,
+                        product.MaxPrice,
+                        product.RetailPrice,
+                        product.SalePrice,
+                        product.CostPrice,
+                        canEditPrices: false);
+                }
+            }
+        }
+
+        var subtotal = _cartLines.Sum(WholesaleLinePricingService.GetLineNetAmount);
         var tax = _cartLines.Sum(line =>
         {
-            var baseAmount = line.Quantity * line.UnitPrice;
+            var baseAmount = WholesaleLinePricingService.GetLineNetAmount(line);
             return baseAmount * (line.GstRate / 100m) + baseAmount * (line.AdtRate / 100m);
         });
         var discount = ReadDecimal(DiscountTextBox?.Text);
@@ -1567,8 +1603,8 @@ public partial class PosWindow : Window
             total = 0;
         }
 
-        var costTotal = _cartLines.Sum(line => line.Quantity * line.UnitCost);
-        var totalQuantity = _cartLines.Sum(line => line.Quantity);
+        var costTotal = _cartLines.Sum(line => DocumentLineQuantityHelper.GetBaseQuantity(line) * line.UnitCost);
+        var totalQuantity = _cartLines.Sum(DocumentLineQuantityHelper.GetBaseQuantity);
         var taxPercent = subtotal > 0 ? (tax / subtotal) * 100m : 0m;
         return new DocumentTotals
         {
@@ -1807,6 +1843,12 @@ public partial class PosWindow : Window
                 Brand = item.Brand,
                 CostPrice = item.CostPrice,
                 SalePrice = item.SalePrice,
+                MinPrice = item.MinPrice,
+                MaxPrice = item.MaxPrice,
+                RetailPrice = item.RetailPrice,
+                MaxDiscountPercent = item.MaxDiscountPercent,
+                NameUrdu = item.NameUrdu,
+                PackLabel = item.PackLabel,
                 TaxRate = ResolveProductGstRate(parentRow),
                 AdtRate = ResolveProductAdtRate(parentRow),
                 ProductRow = parentRow
@@ -2009,6 +2051,15 @@ public partial class PosWindow : Window
             UnitName = source.UnitName,
             Warehouse = source.Warehouse,
             HsCode = source.HsCode,
+            ProductNameUrdu = source.ProductNameUrdu,
+            PackLabel = source.PackLabel,
+            RateMin = source.RateMin,
+            RateMax = source.RateMax,
+            PackQuantity = source.PackQuantity,
+            LooseQuantity = source.LooseQuantity,
+            ItemDiscount = source.ItemDiscount,
+            ItemDiscountPercent = source.ItemDiscountPercent,
+            ConversionFactor = source.ConversionFactor,
             BatchNumber = source.BatchNumber,
             ExpiryDate = source.ExpiryDate
         };
@@ -2024,6 +2075,12 @@ public partial class PosWindow : Window
         public string Brand { get; init; } = string.Empty;
         public decimal CostPrice { get; init; }
         public decimal SalePrice { get; init; }
+        public decimal MinPrice { get; init; }
+        public decimal MaxPrice { get; init; }
+        public decimal RetailPrice { get; init; }
+        public decimal MaxDiscountPercent { get; init; }
+        public string NameUrdu { get; init; } = string.Empty;
+        public string PackLabel { get; init; } = string.Empty;
         public decimal TaxRate { get; init; }
 
         public decimal AdtRate { get; init; }

@@ -12,9 +12,9 @@ public sealed class DocumentCalculationService
 
         foreach (var line in lines)
         {
-            subtotal += line.Quantity * line.UnitPrice;
-            costTotal += line.Quantity * line.UnitCost;
-            totalQuantity += line.Quantity;
+            subtotal += WholesaleLinePricingService.GetLineNetAmount(line);
+            costTotal += DocumentLineQuantityHelper.GetBaseQuantity(line) * line.UnitCost;
+            totalQuantity += DocumentLineQuantityHelper.GetBaseQuantity(line);
         }
 
         var taxAmount = subtotal * (taxPercent / 100m);

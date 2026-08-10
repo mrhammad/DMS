@@ -5,7 +5,8 @@ public enum SalesReportViewMode
     Summary,
     ByCustomer,
     ByProduct,
-    Daily
+    Daily,
+    DailyFlow
 }
 
 public sealed class SalesReportFilter

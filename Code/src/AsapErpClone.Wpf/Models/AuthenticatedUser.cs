@@ -25,6 +25,12 @@ public sealed class AuthenticatedUser
     /// </summary>
     public bool LoadFormEnabled { get; init; } = true;
 
+    /// <summary>
+    /// When enabled, this user can edit min/max/retail prices on products and sale lines.
+    /// Controlled per role via the Roles settings module.
+    /// </summary>
+    public bool CanEditPrices { get; init; }
+
     public string DisplayName =>
         string.IsNullOrWhiteSpace(FullName) ? Username : FullName;
 }

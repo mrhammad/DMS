@@ -98,27 +98,74 @@ public sealed class RoleLookupService
         return IsTruthy(ReadText(row, "loadFormEnabled"), fallback: true);
     }
 
-    public static bool EnsureDefaultRoleRows(DataTable table)
+    /// <summary>
+    /// Returns whether the role can edit min/max/retail prices. Unknown roles default to false.
+    /// </summary>
+    public bool IsPriceEditingEnabledForRole(string roleName)
     {
-        var changed = false;
-        // "Super Admin" matches the built-in bootstrap user role name.
-        changed |= EnsureRole(table, "Super Admin", paymentSupervision: false, loadFormEnabled: true, "Built-in super administrator. Configure Load Form and payment supervision like any other role.");
-        changed |= EnsureRole(table, "Administrator", paymentSupervision: false, loadFormEnabled: true, "Full access. Payments apply immediately without supervision.");
-        changed |= EnsureRole(table, "User", paymentSupervision: true, loadFormEnabled: true, "Standard user. Payments are held for supervision approval.");
-        return changed;
-    }
-
-    private static bool EnsureRole(DataTable table, string roleName, bool paymentSupervision, bool loadFormEnabled, string description)
-    {
-        var exists = table.Rows.Cast<DataRow>()
-            .Any(row => ReadText(row, "roleName").Equals(roleName, StringComparison.OrdinalIgnoreCase));
-        if (exists)
+        if (string.IsNullOrWhiteSpace(roleName))
         {
             return false;
         }
 
+        var schema = ResolveSchema();
+        var table = _recordStore.Load(schema);
+
+        var row = table.Rows.Cast<DataRow>()
+            .FirstOrDefault(candidate =>
+                ReadText(candidate, "roleName").Equals(roleName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (row is null)
+        {
+            return roleName.Equals("Owner", StringComparison.OrdinalIgnoreCase) ||
+                   roleName.Equals("Super Admin", StringComparison.OrdinalIgnoreCase) ||
+                   roleName.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return IsTruthy(ReadText(row, "canEditPrices"), fallback: false);
+    }
+
+    public static bool EnsureDefaultRoleRows(DataTable table)
+    {
+        var changed = false;
+        // "Super Admin" matches the built-in bootstrap user role name.
+        changed |= EnsureRole(table, "Super Admin", canEditPrices: true, paymentSupervision: false, loadFormEnabled: true, "Built-in super administrator. Configure Load Form and payment supervision like any other role.");
+        changed |= EnsureRole(table, "Owner", canEditPrices: true, paymentSupervision: false, loadFormEnabled: true, "Shop owner. Can set min/max/retail prices; invoices use configured retail rates for staff.");
+        changed |= EnsureRole(table, "Administrator", canEditPrices: true, paymentSupervision: false, loadFormEnabled: true, "Full access. Payments apply immediately without supervision.");
+        changed |= EnsureRole(table, "User", canEditPrices: false, paymentSupervision: true, loadFormEnabled: true, "Standard user. Sells at retail price only; payments held for supervision.");
+        return changed;
+    }
+
+    private static bool EnsureRole(
+        DataTable table,
+        string roleName,
+        bool canEditPrices,
+        bool paymentSupervision,
+        bool loadFormEnabled,
+        string description)
+    {
+        var existing = table.Rows.Cast<DataRow>()
+            .FirstOrDefault(row => ReadText(row, "roleName").Equals(roleName, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            var updated = false;
+            if (!existing.Table.Columns.Contains("canEditPrices"))
+            {
+                existing.Table.Columns.Add("canEditPrices", typeof(string));
+            }
+
+            if (string.IsNullOrWhiteSpace(ReadText(existing, "canEditPrices")))
+            {
+                SetColumn(existing, "canEditPrices", canEditPrices ? "true" : "false");
+                updated = true;
+            }
+
+            return updated;
+        }
+
         var row = table.NewRow();
         SetColumn(row, "roleName", roleName);
+        SetColumn(row, "canEditPrices", canEditPrices ? "true" : "false");
         SetColumn(row, "paymentSupervision", paymentSupervision ? "true" : "false");
         SetColumn(row, "loadFormEnabled", loadFormEnabled ? "true" : "false");
         SetColumn(row, "status", "Active");

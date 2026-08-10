@@ -11,6 +11,7 @@ public partial class StockAdjustmentWizardWindow : Window
 {
     private readonly bool _isEditMode;
     private readonly bool _isViewOnly;
+    private readonly bool _stockInMode;
     private readonly StockMovementLineStore _lineStore;
     private readonly ErpWorkflowService _workflowService;
     private readonly JsonRecordStore _recordStore;
@@ -26,25 +27,37 @@ public partial class StockAdjustmentWizardWindow : Window
         StockMovementLineStore lineStore,
         ErpWorkflowService workflowService,
         IDictionary<string, string>? initialValues = null,
-        bool isViewOnly = false)
+        bool isViewOnly = false,
+        bool stockInMode = false)
     {
         InitializeComponent();
         _isEditMode = isEditMode;
         _isViewOnly = isViewOnly;
+        _stockInMode = stockInMode;
         _lineStore = lineStore;
         _workflowService = workflowService;
         _recordStore = new JsonRecordStore("AsapErpClone");
 
-        HeaderTitleText.Text = isViewOnly
-            ? "View Stock Adjustment"
-            : isEditMode
-                ? "Edit Stock Adjustment"
-                : "Create Stock Adjustment";
+        HeaderTitleText.Text = _stockInMode
+            ? isViewOnly
+                ? "View Stock In"
+                : isEditMode
+                    ? "Edit Stock In"
+                    : "Stock In Warehouse"
+            : isViewOnly
+                ? "View Stock Adjustment"
+                : isEditMode
+                    ? "Edit Stock Adjustment"
+                    : "Create Stock Adjustment";
         SaveButton.Content = isViewOnly
             ? "Close"
-            : isEditMode
-                ? "Update Adjustment"
-                : "Save Adjustment";
+            : _stockInMode
+                ? isEditMode ? "Update Stock In" : "Save Stock In"
+                : isEditMode
+                    ? "Update Adjustment"
+                    : "Save Adjustment";
+
+        ConfigureStockInMode();
 
         LoadLocationOptions();
         LoadProductOptions();
@@ -72,11 +85,37 @@ public partial class StockAdjustmentWizardWindow : Window
 
     public IReadOnlyList<string> ProductOptions => _productOptions;
 
+    public IReadOnlyList<string> LocationOptions { get; private set; } = [];
+
+    private void ConfigureStockInMode()
+    {
+        WarehouseColumn.Visibility = _stockInMode ? Visibility.Visible : Visibility.Collapsed;
+        PackQtyColumn.Visibility = _stockInMode ? Visibility.Visible : Visibility.Collapsed;
+        LooseQtyColumn.Visibility = _stockInMode ? Visibility.Visible : Visibility.Collapsed;
+        InboundQtyColumn.Visibility = _stockInMode ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!_stockInMode)
+        {
+            return;
+        }
+
+        Title = "Stock In Warehouse";
+        AdjustmentTypeComboBox.SelectedIndex = 0;
+        AdjustmentTypeComboBox.IsEnabled = false;
+        LocationComboBox.IsEnabled = false;
+        LocationPanel.Visibility = Visibility.Collapsed;
+        StandardQtyColumn.Visibility = Visibility.Collapsed;
+        AdjustedQtyColumn.Visibility = Visibility.Collapsed;
+        DifferenceColumn.Visibility = Visibility.Collapsed;
+    }
+
     private void ApplyDefaults()
     {
         if (string.IsNullOrWhiteSpace(AdjustmentNoTextBox.Text))
         {
-            AdjustmentNoTextBox.Text = $"ADJ-{DateTime.Today:yyyy}-{DateTime.Now:HHmmss}";
+            AdjustmentNoTextBox.Text = _stockInMode
+                ? $"STK-IN-{DateTime.Today:yyyy}-{DateTime.Now:HHmmss}"
+                : $"ADJ-{DateTime.Today:yyyy}-{DateTime.Now:HHmmss}";
         }
 
         if (AdjustmentDatePicker.SelectedDate is null)
@@ -125,6 +164,7 @@ public partial class StockAdjustmentWizardWindow : Window
     {
         var lookup = new LocationLookupService(_recordStore);
         lookup.BindLocationComboBox(LocationComboBox, LocationComboBox.Text);
+        LocationOptions = lookup.LoadActiveLocationNames();
     }
 
     private void LoadProductOptions()
@@ -253,20 +293,24 @@ public partial class StockAdjustmentWizardWindow : Window
             line.Sku = product.Sku;
         }
 
-        line.CurrentQuantity = ResolveCurrentQuantity(line.Sku, line.ProductName, LocationComboBox.Text.Trim());
-        if (line.AdjustedQuantity == 0)
+        line.CurrentQuantity = ResolveCurrentQuantity(line.Sku, line.ProductName, ResolveLineLocation(line));
+        if (!_stockInMode && line.AdjustedQuantity == 0)
         {
             line.AdjustedQuantity = line.CurrentQuantity;
         }
     }
 
+    private string ResolveLineLocation(StockAdjustmentLine line) =>
+        _stockInMode
+            ? line.Warehouse.Trim()
+            : LocationComboBox.Text.Trim();
+
     private void UpdateCurrentQuantities()
     {
-        var location = LocationComboBox.Text.Trim();
         foreach (var line in _lines)
         {
-            line.CurrentQuantity = ResolveCurrentQuantity(line.Sku, line.ProductName, location);
-            if (line.AdjustedQuantity == 0)
+            line.CurrentQuantity = ResolveCurrentQuantity(line.Sku, line.ProductName, ResolveLineLocation(line));
+            if (!_stockInMode && line.AdjustedQuantity == 0)
             {
                 line.AdjustedQuantity = line.CurrentQuantity;
             }
@@ -322,8 +366,26 @@ public partial class StockAdjustmentWizardWindow : Window
     {
         foreach (var line in _lines)
         {
-            line.Difference = line.AdjustedQuantity - line.CurrentQuantity;
+            if (_stockInMode)
+            {
+                line.Difference = ComputeInboundQuantity(line);
+            }
+            else
+            {
+                line.Difference = line.AdjustedQuantity - line.CurrentQuantity;
+            }
         }
+    }
+
+    private static decimal ComputeInboundQuantity(StockAdjustmentLine line)
+    {
+        if (line.PackQuantity > 0 || line.LooseQuantity > 0)
+        {
+            var factor = line.ConversionFactor > 0 ? line.ConversionFactor : 1m;
+            return (line.PackQuantity * factor) + line.LooseQuantity;
+        }
+
+        return line.Difference;
     }
 
     private void NormalizeLineNumbers()
@@ -356,8 +418,9 @@ public partial class StockAdjustmentWizardWindow : Window
         var totalCurrent = _lines.Sum(line => line.CurrentQuantity);
         var totalAdjusted = _lines.Sum(line => line.AdjustedQuantity);
         var totalDifference = _lines.Sum(line => line.Difference);
-        LineSummaryText.Text =
-            $"{_lines.Count} item(s), Current {totalCurrent:0.##}, Adjusted {totalAdjusted:0.##}, Difference {totalDifference:+0.##;-0.##;0}";
+        LineSummaryText.Text = _stockInMode
+            ? $"{_lines.Count} item(s), Total inbound {totalDifference:0.##}"
+            : $"{_lines.Count} item(s), Current {totalCurrent:0.##}, Adjusted {totalAdjusted:0.##}, Difference {totalDifference:+0.##;-0.##;0}";
     }
 
     private void ApplyViewOnlyMode()
@@ -456,13 +519,13 @@ public partial class StockAdjustmentWizardWindow : Window
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(location))
+        if (string.IsNullOrWhiteSpace(location) && !_stockInMode)
         {
             MessageBox.Show(this, "Location is required.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(adjustmentType))
+        if (string.IsNullOrWhiteSpace(adjustmentType) && !_stockInMode)
         {
             MessageBox.Show(this, "Adjustment Type is required.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -491,19 +554,33 @@ public partial class StockAdjustmentWizardWindow : Window
                 return;
             }
 
-            if (line.AdjustedQuantity < 0)
+            if (_stockInMode)
+            {
+                if (string.IsNullOrWhiteSpace(line.Warehouse))
+                {
+                    MessageBox.Show(this, "Each row must have a warehouse.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                if (ComputeInboundQuantity(line) <= 0)
+                {
+                    MessageBox.Show(this, "Enter pack or loose quantity for each row.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+            else if (line.AdjustedQuantity < 0)
             {
                 MessageBox.Show(this, "Adjusted quantity cannot be negative.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            if (!IsAbsoluteQuantityType(adjustmentType) && IsInboundType(adjustmentType) && line.Difference < 0)
+            if (!_stockInMode && !IsAbsoluteQuantityType(adjustmentType) && IsInboundType(adjustmentType) && line.Difference < 0)
             {
                 MessageBox.Show(this, "Selected adjustment type only allows increase in quantity.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            if (!IsAbsoluteQuantityType(adjustmentType) && IsOutboundType(adjustmentType) && line.Difference > 0)
+            if (!_stockInMode && !IsAbsoluteQuantityType(adjustmentType) && IsOutboundType(adjustmentType) && line.Difference > 0)
             {
                 MessageBox.Show(this, "Selected adjustment type only allows decrease in quantity.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -512,12 +589,19 @@ public partial class StockAdjustmentWizardWindow : Window
 
         try
         {
-            _workflowService.ApplyStockAdjustment(
-                adjustmentNo,
-                location,
-                adjustmentType,
-                _lines,
-                AdjustmentDatePicker.SelectedDate ?? DateTime.Today);
+            if (_stockInMode)
+            {
+                _workflowService.ApplyStockIn(adjustmentNo, _lines, AdjustmentDatePicker.SelectedDate ?? DateTime.Today);
+            }
+            else
+            {
+                _workflowService.ApplyStockAdjustment(
+                    adjustmentNo,
+                    location,
+                    adjustmentType,
+                    _lines,
+                    AdjustmentDatePicker.SelectedDate ?? DateTime.Today);
+            }
         }
         catch (Exception ex)
         {
@@ -532,8 +616,10 @@ public partial class StockAdjustmentWizardWindow : Window
 
         Values["adjustmentNo"] = adjustmentNo;
         Values["adjustmentDate"] = (AdjustmentDatePicker.SelectedDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        Values["location"] = location;
-        Values["adjustmentType"] = adjustmentType;
+        Values["location"] = _stockInMode
+            ? string.Join(", ", _lines.Select(line => line.Warehouse).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase))
+            : location;
+        Values["adjustmentType"] = _stockInMode ? "Stock In" : adjustmentType;
         Values["referenceNo"] = ReferenceNoTextBox.Text.Trim();
         Values["reason"] = ReasonTextBox.Text.Trim();
         Values["sku"] = first.Sku;

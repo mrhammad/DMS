@@ -26,6 +26,20 @@ public sealed class SellableProductCatalogItem
 
     public decimal SalePrice { get; init; }
 
+    public decimal MinPrice { get; init; }
+
+    public decimal MaxPrice { get; init; }
+
+    public decimal RetailPrice { get; init; }
+
+    public decimal MaxDiscountPercent { get; init; }
+
+    public string NameUrdu { get; init; } = string.Empty;
+
+    public string ItemClass { get; init; } = string.Empty;
+
+    public string PackLabel { get; init; } = string.Empty;
+
     public decimal PiecesPerBox { get; init; }
 
     public decimal BoxesPerCarton { get; init; }

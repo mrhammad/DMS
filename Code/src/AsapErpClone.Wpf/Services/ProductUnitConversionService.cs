@@ -393,6 +393,16 @@ public static class DocumentLineQuantityHelper
             return 0m;
         }
 
+        return WholesaleLinePricingService.GetBaseQuantity(line);
+    }
+
+    public static decimal GetLegacyBaseQuantity(DocumentLine line)
+    {
+        if (line is null)
+        {
+            return 0m;
+        }
+
         var factor = line.ConversionFactor > 0 ? line.ConversionFactor : 1m;
         return line.Quantity * factor;
     }

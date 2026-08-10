@@ -35,6 +35,12 @@ public static class AppSession
     public static bool LoadFormEnabled =>
         CurrentUser?.LoadFormEnabled ?? true;
 
+    /// <summary>
+    /// Whether the signed-in user can set/edit product and invoice rates (Owner / Admin).
+    /// </summary>
+    public static bool CanEditPrices =>
+        IsSuperUser || (CurrentUser?.CanEditPrices ?? false);
+
     public static void SignIn(AuthenticatedUser user) => CurrentUser = user;
 
     public static void SignOut() => CurrentUser = null;

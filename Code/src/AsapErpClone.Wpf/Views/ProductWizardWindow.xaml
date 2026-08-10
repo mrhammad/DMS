@@ -36,6 +36,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -66,19 +67,33 @@
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Row="1" Grid.Column="2" Margin="8,0,0,8">
-                            <TextBlock x:Name="SkuLabelText" Text="SKU *" Margin="0,0,0,4" />
-                            <TextBox x:Name="SkuTextBox"
-                                     GotFocus="SkuTextBox_OnGotFocus"
-                                     LostFocus="SkuTextBox_OnLostFocus" />
+                            <TextBlock Text="Item Class" Margin="0,0,0,4" />
+                            <ComboBox x:Name="ItemClassCombo" IsEditable="False">
+                                <ComboBoxItem Content="Finished Item" />
+                                <ComboBoxItem Content="Raw Material" />
+                            </ComboBox>
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,8">
                             <TextBlock Text="Product Name *" Margin="0,0,0,4" />
                             <TextBox x:Name="ProductNameTextBox" />
                         </StackPanel>
-                        <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,0,0,8">
+                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,8,8">
+                            <TextBlock Text="Product Name (Urdu)" Margin="0,0,0,4" />
+                            <TextBox x:Name="NameUrduTextBox"
+                                     FlowDirection="RightToLeft"
+                                     ToolTip="Printed on bills in Urdu alongside English name." />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="2" Margin="8,0,0,8">
                             <TextBlock Text="Barcode" Margin="0,0,0,4" />
                             <TextBox x:Name="BarcodeTextBox" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,8,0">
+                            <TextBlock x:Name="SkuLabelText" Text="SKU *" Margin="0,0,0,4" />
+                            <TextBox x:Name="SkuTextBox"
+                                     GotFocus="SkuTextBox_OnGotFocus"
+                                     LostFocus="SkuTextBox_OnLostFocus" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -185,6 +200,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -205,23 +221,36 @@
                             <TextBox x:Name="CostPriceTextBox" TextChanged="PriceTextBox_OnTextChanged" />
                         </StackPanel>
                         <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,8,8">
-                            <TextBlock Text="Sales Price" Margin="0,0,0,4" />
-                            <TextBox x:Name="SalePriceTextBox" TextChanged="PriceTextBox_OnTextChanged" />
+                            <TextBlock Text="Min Sale Price" Margin="0,0,0,4" />
+                            <TextBox x:Name="MinPriceTextBox" TextChanged="PriceTextBox_OnTextChanged" />
                         </StackPanel>
                         <StackPanel Grid.Row="1" Grid.Column="2" Margin="8,0,8,8">
-                            <TextBlock Text="Profit %" Margin="0,0,0,4" />
-                            <TextBox x:Name="ProfitPercentTextBox" IsReadOnly="True" />
+                            <TextBlock Text="Max Sale Price (TP)" Margin="0,0,0,4" />
+                            <TextBox x:Name="MaxPriceTextBox" TextChanged="PriceTextBox_OnTextChanged" />
                         </StackPanel>
                         <StackPanel Grid.Row="1" Grid.Column="3" Margin="8,0,0,8">
-                            <TextBlock Text="Margin %" Margin="0,0,0,4" />
-                            <TextBox x:Name="MarginPercentTextBox" IsReadOnly="True" />
+                            <TextBlock Text="Retail Price (RP)" Margin="0,0,0,4" />
+                            <TextBox x:Name="RetailPriceTextBox" TextChanged="PriceTextBox_OnTextChanged" />
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,8">
+                            <TextBlock Text="Sales Price" Margin="0,0,0,4" />
+                            <TextBox x:Name="SalePriceTextBox" TextChanged="PriceTextBox_OnTextChanged" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,8,8">
+                            <TextBlock Text="Profit %" Margin="0,0,0,4" />
+                            <TextBox x:Name="ProfitPercentTextBox" IsReadOnly="True" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="2" Margin="8,0,8,8">
+                            <TextBlock Text="Margin %" Margin="0,0,0,4" />
+                            <TextBox x:Name="MarginPercentTextBox" IsReadOnly="True" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="3" Margin="8,0,0,8">
                             <TextBlock Text="Max Discount %" Margin="0,0,0,4" />
                             <TextBox x:Name="MaxDiscountTextBox" />
                         </StackPanel>
-                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,8,8">
+
+                        <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,8,0">
                             <TextBlock Text="Purchase Discount %" Margin="0,0,0,4" />
                             <TextBox x:Name="PurchaseDiscountTextBox" />
                         </StackPanel>

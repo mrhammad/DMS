@@ -112,7 +112,9 @@ public partial class ProductWizardWindow : Window
     {
         SelectComboByText(ProductTypeCombo, GetValue(values, "productType", "Single"));
         SelectComboByText(StockTypeCombo, GetValue(values, "stockType", "Stock Item"));
+        SelectComboByText(ItemClassCombo, GetValue(values, "itemClass", "Finished Item"));
         ProductNameTextBox.Text = GetValue(values, "name");
+        NameUrduTextBox.Text = GetValue(values, "nameUrdu");
         _loadedParentSku = GetValue(values, "sku");
         SkuTextBox.Text = _loadedParentSku;
         BarcodeTextBox.Text = GetValue(values, "barcode");
@@ -129,6 +131,9 @@ public partial class ProductWizardWindow : Window
         SelectComboByText(BrandCombo, GetValue(values, "brand", _productMasterLookup.ResolveDefaultBrand()));
 
         CostPriceTextBox.Text = GetValue(values, "costPrice", "0");
+        MinPriceTextBox.Text = GetValue(values, "minPrice", "0");
+        MaxPriceTextBox.Text = GetValue(values, "maxPrice", "0");
+        RetailPriceTextBox.Text = GetValue(values, "retailPrice", "0");
         SalePriceTextBox.Text = GetValue(values, "salePrice", "0");
         ProfitPercentTextBox.Text = GetValue(values, "profitPercent", "0.00");
         MarginPercentTextBox.Text = GetValue(values, "marginPercent", "0.00");
@@ -393,7 +398,9 @@ public partial class ProductWizardWindow : Window
 
         Values["productType"] = GetComboValue(ProductTypeCombo);
         Values["stockType"] = GetComboValue(StockTypeCombo);
+        Values["itemClass"] = GetComboValue(ItemClassCombo);
         Values["name"] = productName;
+        Values["nameUrdu"] = NameUrduTextBox.Text.Trim();
         Values["sku"] = sku;
         Values["barcode"] = BarcodeTextBox.Text.Trim();
         Values["hscCode"] = HsCodeTextBox.Text.Trim();
@@ -410,6 +417,9 @@ public partial class ProductWizardWindow : Window
         Values["unit"] = unit;
         Values["brand"] = GetComboValue(BrandCombo);
         Values["costPrice"] = costPrice.ToString("0.00", CultureInfo.InvariantCulture);
+        Values["minPrice"] = ParseDecimal(MinPriceTextBox.Text).ToString("0.00", CultureInfo.InvariantCulture);
+        Values["maxPrice"] = ParseDecimal(MaxPriceTextBox.Text).ToString("0.00", CultureInfo.InvariantCulture);
+        Values["retailPrice"] = ParseDecimal(RetailPriceTextBox.Text).ToString("0.00", CultureInfo.InvariantCulture);
         Values["salePrice"] = salePrice.ToString("0.00", CultureInfo.InvariantCulture);
         Values["profitPercent"] = ParseDecimal(ProfitPercentTextBox.Text).ToString("0.##", CultureInfo.InvariantCulture);
         Values["marginPercent"] = ParseDecimal(MarginPercentTextBox.Text).ToString("0.##", CultureInfo.InvariantCulture);

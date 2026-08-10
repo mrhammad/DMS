@@ -119,6 +119,7 @@ public static class ReportExportService
         SalesReportViewMode.ByCustomer => ["#", "Customer", "Invoices", "Total", "Paid", "Balance"],
         SalesReportViewMode.ByProduct => ["#", "Product", "Quantity", "Total", "Invoices"],
         SalesReportViewMode.Daily => ["#", "Date", "Invoices", "Total", "Paid", "Balance"],
+        SalesReportViewMode.DailyFlow => ["#", "Time", "Invoice No", "Customer", "Total", "Paid", "Status"],
         _ => ["#", "Invoice No", "Customer", "Date", "Total", "Paid", "Balance", "Status"]
     };
 
@@ -149,6 +150,16 @@ public static class ReportExportService
             FormatAmount(row.Total),
             FormatAmount(row.Paid),
             FormatAmount(row.Balance)
+        ],
+        SalesReportViewMode.DailyFlow =>
+        [
+            row.RowNo.ToString(CultureInfo.InvariantCulture),
+            row.DateDisplay,
+            row.InvoiceNo,
+            row.Customer,
+            FormatAmount(row.Total),
+            FormatAmount(row.Paid),
+            row.Status
         ],
         _ =>
         [

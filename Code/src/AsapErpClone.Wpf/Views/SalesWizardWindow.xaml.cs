@@ -32,6 +32,7 @@ public partial class SalesWizardWindow : Window
     private readonly BatchExpiryLookupService _batchExpiryLookup;
     private readonly Dictionary<string, ProductCatalogItem> _productLookup = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DataRow> _productRowsByName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly bool _canEditPrices;
 
     private ObservableCollection<DocumentLine> _lines = new();
     private List<string> _productOptions = [];
@@ -46,6 +47,8 @@ public partial class SalesWizardWindow : Window
     private List<PendingSalesOrderOption> _pendingSalesOrders = [];
 
     public IReadOnlyList<string> UnitOptions { get; private set; } = [];
+
+    public IReadOnlyList<string> WarehouseOptions { get; private set; } = [];
 
     public SalesWizardWindow(
         bool isEditMode,
@@ -76,7 +79,11 @@ public partial class SalesWizardWindow : Window
         _taxScheduleService = new TaxScheduleService(_recordStore, _schemaCatalog);
         _paymentStore = new DocumentPaymentStore("AsapErpClone");
         _batchExpiryLookup = new BatchExpiryLookupService(_recordStore, _lineStore, _schemaCatalog);
+        _canEditPrices = AppSession.CanEditPrices;
         UnitOptions = _unitConversion.GetSelectableUnitNames();
+        WarehouseOptions = _locationLookup.LoadActiveLocationNames();
+
+        ConfigureWholesaleGrid();
 
         HeaderTitleText.Text = isViewOnly
             ? "View Invoice"
@@ -386,6 +393,12 @@ public partial class SalesWizardWindow : Window
                         BoxesPerCarton = item.BoxesPerCarton,
                         CostPrice = item.CostPrice,
                         SalePrice = item.SalePrice,
+                        MinPrice = item.MinPrice,
+                        MaxPrice = item.MaxPrice,
+                        RetailPrice = item.RetailPrice,
+                        MaxDiscountPercent = item.MaxDiscountPercent,
+                        NameUrdu = item.NameUrdu,
+                        PackLabel = item.PackLabel,
                         TaxSchedule = item.TaxSchedule
                     };
                     _productLookup[item.DisplayName] = catalogItem;
@@ -790,10 +803,13 @@ public partial class SalesWizardWindow : Window
         {
             DocumentNo = invoiceNo,
             LineNo = _lines.Count + 1,
-            Quantity = 1,
+            Quantity = 0,
+            PackQuantity = 0,
+            LooseQuantity = 0,
             UnitPrice = 0,
             UnitCost = 0,
             UnitName = _unitConversion.ResolveDefaultUnitName(),
+            PackLabel = _unitConversion.ResolveDefaultUnitName(),
             ConversionFactor = _unitConversion.ResolveConversionFactor(_unitConversion.ResolveDefaultUnitName()),
             Warehouse = LocationComboBox.Text.Trim()
         });
@@ -820,12 +836,16 @@ public partial class SalesWizardWindow : Window
 
         foreach (var line in _lines)
         {
-            line.Warehouse = location;
+            if (string.IsNullOrWhiteSpace(line.Warehouse))
+            {
+                line.Warehouse = location;
+            }
+
             line.AvailableQuantity = string.IsNullOrWhiteSpace(line.Sku) && string.IsNullOrWhiteSpace(line.ProductName)
                 ? 0
                 : _stockAvailability.GetNetAvailableQuantity(
                     line.Sku,
-                    location,
+                    line.Warehouse,
                     line.ProductName,
                     _lines,
                     line);
@@ -859,11 +879,18 @@ public partial class SalesWizardWindow : Window
                 line.UnitName = _unitConversion.ResolveDefaultUnitName();
             }
 
+            if (string.IsNullOrWhiteSpace(line.PackLabel))
+            {
+                line.PackLabel = line.UnitName;
+            }
+
             var pack = ResolveLinePackProfile(line);
             line.ConversionFactor = _unitConversion.ResolveConversionFactor(
                 line.UnitName,
                 pack,
                 ResolveProductBaseUnit(line));
+
+            WholesaleLinePricingService.SyncWholesaleQuantitiesFromLegacy(line);
         }
     }
 
@@ -946,7 +973,8 @@ public partial class SalesWizardWindow : Window
         if (e.EditingElement is System.Windows.Controls.ComboBox combo && e.Row.Item is DocumentLine line)
         {
             var header = e.Column.Header?.ToString();
-            if (string.Equals(header, "Product", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(header, "Item Description", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(header, "Product", StringComparison.OrdinalIgnoreCase))
             {
                 combo.GetBindingExpression(System.Windows.Controls.ComboBox.TextProperty)?.UpdateSource();
                 ApplyProductText(line, combo.Text);
@@ -961,6 +989,12 @@ public partial class SalesWizardWindow : Window
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            if (e.Row.Item is DocumentLine editedLine)
+            {
+                _productLookup.TryGetValue(editedLine.ProductName, out var product);
+                EnforceWholesaleLineRules(editedLine, product);
+            }
+
             NormalizeLineNumbers();
             UpdateAvailableQuantities();
             UpdateLineSummary();
@@ -1205,20 +1239,32 @@ public partial class SalesWizardWindow : Window
         line.ProductName = product.Name;
         line.Sku = product.Sku;
         line.HsCode = product.HsCode;
+        line.ProductNameUrdu = product.NameUrdu;
+        line.PackLabel = string.IsNullOrWhiteSpace(product.PackLabel) ? product.Unit : product.PackLabel;
         var pack = _unitConversion.ResolvePackProfile(product.PiecesPerBox, product.BoxesPerCarton);
-        var unitToApply = IsPackSaleUnit(line.UnitName)
-            ? line.UnitName!
+        var unitToApply = IsPackSaleUnit(line.PackLabel)
+            ? line.PackLabel
             : _unitConversion.ResolveDefaultUnitName(product.Unit);
-        var salePrice = product.SalePrice > 0 ? product.SalePrice : product.CostPrice;
-        line.UnitPrice = 0;
-        _unitConversion.ApplyUnitToLine(line, unitToApply, salePrice, product.Unit, pack);
+        line.UnitName = unitToApply;
+        line.ConversionFactor = _unitConversion.ResolveConversionFactor(unitToApply, pack, product.Unit);
+
+        WholesaleLinePricingService.ApplyProductPricing(
+            line,
+            product.MinPrice,
+            product.MaxPrice,
+            product.RetailPrice,
+            product.SalePrice,
+            product.CostPrice,
+            _canEditPrices);
 
         if (line.UnitCost <= 0 && product.CostPrice > 0)
         {
             line.UnitCost = product.CostPrice;
         }
 
-        var location = LocationComboBox.Text.Trim();
+        var location = string.IsNullOrWhiteSpace(line.Warehouse)
+            ? LocationComboBox.Text.Trim()
+            : line.Warehouse;
         if (string.IsNullOrWhiteSpace(location))
         {
             location = _locationLookup.ResolveDefaultLocation();
@@ -1235,6 +1281,94 @@ public partial class SalesWizardWindow : Window
                 line);
 
         ApplyLineTaxRates(line);
+        WholesaleLinePricingService.SyncLegacyFields(line);
+    }
+
+    private void ConfigureWholesaleGrid()
+    {
+        if (!_canEditPrices)
+        {
+            RateMinColumn.Visibility = Visibility.Collapsed;
+            RateMaxColumn.IsReadOnly = true;
+        }
+    }
+
+    private void PackComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox combo || combo.DataContext is not DocumentLine line)
+        {
+            return;
+        }
+
+        ApplyPackToLine(line, combo.Text);
+    }
+
+    private void PackComboBox_OnLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ComboBox combo || combo.DataContext is not DocumentLine line)
+        {
+            return;
+        }
+
+        ApplyPackToLine(line, combo.Text);
+    }
+
+    private void ApplyPackToLine(DocumentLine line, string? packLabel)
+    {
+        if (string.IsNullOrWhiteSpace(packLabel))
+        {
+            return;
+        }
+
+        line.PackLabel = packLabel.Trim();
+        line.UnitName = line.PackLabel;
+        _productLookup.TryGetValue(line.ProductName, out var product);
+        var pack = ResolveLinePackProfile(line);
+        line.ConversionFactor = _unitConversion.ResolveConversionFactor(
+            line.UnitName,
+            pack,
+            product?.Unit ?? ResolveProductBaseUnit(line));
+        WholesaleLinePricingService.SyncLegacyFields(line);
+    }
+
+    private void WarehouseComboBox_OnLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ComboBox combo || combo.DataContext is not DocumentLine line)
+        {
+            return;
+        }
+
+        line.Warehouse = _locationLookup.CanonicalizeLocation(combo.Text);
+        UpdateAvailableQuantities();
+    }
+
+    private static decimal GetInvoiceSubtotal(IEnumerable<DocumentLine> lines) =>
+        lines.Sum(WholesaleLinePricingService.GetLineNetAmount);
+
+    private void EnforceWholesaleLineRules(DocumentLine line, ProductCatalogItem? product)
+    {
+        if (!_canEditPrices && product is not null)
+        {
+            WholesaleLinePricingService.ApplyProductPricing(
+                line,
+                product.MinPrice,
+                product.MaxPrice,
+                product.RetailPrice,
+                product.SalePrice,
+                product.CostPrice,
+                canEditPrices: false);
+        }
+
+        if (product is not null)
+        {
+            var discountError = WholesaleLinePricingService.ValidateDiscount(line, product.MaxDiscountPercent);
+            if (discountError is not null)
+            {
+                line.ItemDiscountPercent = product.MaxDiscountPercent;
+            }
+        }
+
+        WholesaleLinePricingService.SyncLegacyFields(line);
     }
 
     private void RemoveInvoiceItemButton_OnClick(object sender, RoutedEventArgs e)
@@ -1279,7 +1413,12 @@ public partial class SalesWizardWindow : Window
 
     private void RecalculateTotals()
     {
-        var subtotal = _lines.Sum(line => line.Quantity * line.UnitPrice);
+        foreach (var line in _lines)
+        {
+            WholesaleLinePricingService.SyncLegacyFields(line);
+        }
+
+        var subtotal = GetInvoiceSubtotal(_lines);
         var tax = CalculateLineTax(_lines);
         var discount = ParseDecimal(DiscountTextBox.Text);
         var shipping = ParseDecimal(ShippingChargesTextBox.Text);
@@ -1314,7 +1453,7 @@ public partial class SalesWizardWindow : Window
 
     private void SyncPaymentAmountToCurrentTotal()
     {
-        var subtotal = _lines.Sum(line => line.Quantity * line.UnitPrice);
+        var subtotal = GetInvoiceSubtotal(_lines);
         var tax = CalculateLineTax(_lines);
         var discount = ParseDecimal(DiscountTextBox.Text);
         var shipping = ParseDecimal(ShippingChargesTextBox.Text);
@@ -1346,7 +1485,14 @@ public partial class SalesWizardWindow : Window
             BatchNumber = source.BatchNumber,
             ExpiryDate = source.ExpiryDate,
             GstRate = source.GstRate,
-            Warehouse = source.Warehouse
+            Warehouse = source.Warehouse,
+            ProductNameUrdu = source.ProductNameUrdu,
+            PackLabel = source.PackLabel,
+            RateMin = source.RateMin,
+            RateMax = source.RateMax,
+            PackQuantity = source.PackQuantity,
+            LooseQuantity = source.LooseQuantity,
+            ItemDiscountPercent = source.ItemDiscountPercent
         };
     }
 
@@ -1399,7 +1545,26 @@ public partial class SalesWizardWindow : Window
         }
 
         NormalizeLineNumbers();
-        var subtotal = _lines.Sum(line => line.Quantity * line.UnitPrice);
+        foreach (var line in _lines)
+        {
+            _productLookup.TryGetValue(line.ProductName, out var product);
+            EnforceWholesaleLineRules(line, product);
+            var rateError = WholesaleLinePricingService.ValidateRateForUser(line, _canEditPrices);
+            if (rateError is not null)
+            {
+                MessageBox.Show(this, rateError, "Rate Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (WholesaleLinePricingService.GetBaseQuantity(line) <= 0 &&
+                line.PackQuantity <= 0 && line.LooseQuantity <= 0)
+            {
+                MessageBox.Show(this, "Each line must have Qty (P) and/or Qty (L).", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+        }
+
+        var subtotal = GetInvoiceSubtotal(_lines);
         var tax = CalculateLineTax(_lines);
         var effectiveTaxPercent = subtotal > 0 ? (tax / subtotal) * 100m : 0m;
         var discount = ParseDecimal(DiscountTextBox.Text);
@@ -1584,6 +1749,18 @@ public partial class SalesWizardWindow : Window
 
         public decimal SalePrice { get; init; }
 
+        public decimal MinPrice { get; init; }
+
+        public decimal MaxPrice { get; init; }
+
+        public decimal RetailPrice { get; init; }
+
+        public decimal MaxDiscountPercent { get; init; }
+
+        public string NameUrdu { get; init; } = string.Empty;
+
+        public string PackLabel { get; init; } = string.Empty;
+
         public string TaxSchedule { get; init; } = string.Empty;
     }
 
@@ -1606,7 +1783,7 @@ public partial class SalesWizardWindow : Window
 
     private ErpDocumentPrintModel BuildPrintModel()
     {
-        var subtotal = _lines.Sum(line => line.Quantity * line.UnitPrice);
+        var subtotal = GetInvoiceSubtotal(_lines);
         var tax = CalculateLineTax(_lines);
         var discount = ParseDecimal(DiscountTextBox.Text);
         var shipping = ParseDecimal(ShippingChargesTextBox.Text);
@@ -1637,10 +1814,12 @@ public partial class SalesWizardWindow : Window
 
         return new ErpDocumentPrintModel
         {
-            Layout = ErpDocumentPrintLayouts.SalesInvoice,
-            DocumentTitle = "Sales Invoice",
+            Layout = ErpDocumentPrintLayouts.WholesaleInvoice,
+            DocumentTitle = QuotationPrintCheckBox.IsChecked == true ? "Quotation" : "Sales Invoice",
+            DocumentHeaderTitle = QuotationPrintCheckBox.IsChecked == true ? "QUOTATION" : "SALES INVOICE",
             DocumentNumber = InvoiceNoTextBox.Text.Trim(),
             PartyLabel = "Customer",
+            PartySectionLabel = "Customer",
             PartyName = customerName,
             PartyAccount = ResolveCustomerAccount(customerName),
             CompanyName = company.CompanyName,
@@ -1648,6 +1827,7 @@ public partial class SalesWizardWindow : Window
             CurrencyCode = currencyCode,
             InvoiceDateDisplay = FormatInvoicePrintDate(invoiceDate),
             DueDateDisplay = FormatInvoicePrintDate(dueDate),
+            DateFieldLabel = "Date",
             PaymentTermsDisplay = $"{termDays:0} Days",
             PaymentStatus = paymentStatus,
             SubtotalAmount = subtotal,
@@ -1659,7 +1839,30 @@ public partial class SalesWizardWindow : Window
             BalanceDueAmount = balanceDue,
             AmountInWords = AmountInWordsFormatter.Format(total, currencyCode),
             Lines = _lines.ToList(),
-            Notes = NotesTextBox.Text.Trim()
+            Notes = NotesTextBox.Text.Trim(),
+            UseWholesaleLayout = true,
+            PageSize = ResolvePrintPageSize(),
+            PrintUrduNames = UrduPrintCheckBox.IsChecked == true,
+            ShowCompanyHeader = false,
+            ShowPartyAccount = false,
+            IsQuotation = QuotationPrintCheckBox.IsChecked == true,
+            ShowPaymentDetails = QuotationPrintCheckBox.IsChecked != true
+        };
+    }
+
+    private ErpPrintPageSize ResolvePrintPageSize()
+    {
+        if (PrintSizeComboBox.SelectedItem is not ComboBoxItem item)
+        {
+            return ErpPrintPageSize.A4;
+        }
+
+        var tag = item.Tag?.ToString() ?? "A4";
+        return tag switch
+        {
+            "A5" => ErpPrintPageSize.A5,
+            "Thermal80" => ErpPrintPageSize.Thermal80,
+            _ => ErpPrintPageSize.A4
         };
     }
 
